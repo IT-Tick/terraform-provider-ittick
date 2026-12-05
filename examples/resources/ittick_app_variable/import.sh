@@ -1,0 +1,1 @@
+terraform import ittick_app_variable.database_url example.com/DATABASE_URL

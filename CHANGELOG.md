@@ -1,3 +1,7 @@
 ## 0.1.0 (Unreleased)
 
 FEATURES:
+
+* **New resources:** `ittick_dns_record`, `ittick_domain`, `ittick_app`, `ittick_app_variable`, `ittick_app_worker`,
+  `ittick_database`, `ittick_mailbox`, `ittick_scheduled_task`, `ittick_operation`
+* **New data sources:** `ittick_dns_records`, `ittick_domains`, `ittick_app`, `ittick_databases`, `ittick_scheduled_tasks`

@@ -1,64 +1,71 @@
-# Terraform Provider Scaffolding (Terraform Plugin Framework)
+# Terraform and OpenTofu provider for IT Tick
 
-_This template repository is built on the [Terraform Plugin Framework](https://github.com/hashicorp/terraform-plugin-framework). The template repository built on the [Terraform Plugin SDK](https://github.com/hashicorp/terraform-plugin-sdk) can be found at [terraform-provider-scaffolding](https://github.com/hashicorp/terraform-provider-scaffolding). See [Which SDK Should I Use?](https://developer.hashicorp.com/terraform/plugin/framework-benefits) in the Terraform documentation for additional information._
+Manage your [IT Tick](https://it-tick.com) hosting as code: DNS records, domains and subdomains, apps with their
+settings, variables and workers, databases, mailboxes and scheduled tasks. The provider is a thin client of the
+IT Tick REST API (`https://it-tick.com/api/v1`, described at
+[openapi.json](https://it-tick.com/api/v1/openapi.json)); it can do what your token can do and nothing more.
 
-This repository is a *template* for a [Terraform](https://www.terraform.io) provider. It is intended as a starting point for creating Terraform providers, containing:
+```hcl
+terraform {
+  required_providers {
+    ittick = {
+      source = "IT-Tick/ittick"
+    }
+  }
+}
 
-- A resource and a data source (`internal/provider/`),
-- Examples (`examples/`) and generated documentation (`docs/`),
-- Miscellaneous meta files.
+provider "ittick" {} # token from ITTICK_TOKEN
 
-These files contain boilerplate code that you will need to edit to create your own Terraform provider. Tutorials for creating Terraform providers can be found on the [HashiCorp Developer](https://developer.hashicorp.com/terraform/tutorials/providers-plugin-framework) platform. _Terraform Plugin Framework specific guides are titled accordingly._
-
-Please see the [GitHub template repository documentation](https://help.github.com/en/github/creating-cloning-and-archiving-repositories/creating-a-repository-from-a-template) for how to create a new repository from this template on GitHub.
-
-Once you've written your provider, you'll want to [publish it on the Terraform Registry](https://developer.hashicorp.com/terraform/registry/providers/publishing) so that others can use it.
-
-## Requirements
-
-- [Terraform](https://developer.hashicorp.com/terraform/downloads) >= 1.0
-- [Go](https://golang.org/doc/install) >= 1.24
-
-## Building the Provider
-
-1. Clone the repository
-1. Enter the repository directory
-1. Build the provider using the Go `install` command:
-
-```shell
-go install
+resource "ittick_dns_record" "www" {
+  domain = "example.com"
+  name   = "www"
+  type   = "CNAME"
+  value  = "example.com."
+}
 ```
 
-## Adding Dependencies
+## Token
 
-This provider uses [Go modules](https://github.com/golang/go/wiki/Modules).
-Please see the Go documentation for the most up to date information about using Go modules.
+Make a token in the IT Tick dashboard under **AI Connectors** and set it as `ITTICK_TOKEN`.
 
-To add a new dependency `github.com/author/dependency` to your Terraform provider:
+- Reads (`terraform plan`, data sources) work with any token.
+- Changes need a **read and write** token whose parts include what you manage (DNS, Domain, Hosting account,
+  Mailboxes) and the "AI does it for you" add-on on your account.
+- Deletes (`terraform destroy`, a removed resource, a replacement) need a token made with **Allow unattended
+  deletes**. Without it, a delete changes nothing and answers a confirm code instead.
 
-```shell
-go get github.com/author/dependency
-go mod tidy
+Every change is in your dashboard's action log, and most can be undone there.
+
+## Resources and data sources
+
+| Resource | Import id |
+| --- | --- |
+| `ittick_dns_record` | `<domain>/<id>` (id from `data.ittick_dns_records`) |
+| `ittick_domain` | `<domain>/<name>` |
+| `ittick_app` | `<domain>` |
+| `ittick_app_variable` | `<domain>/<name>` |
+| `ittick_app_worker` | `<domain>/<name>` |
+| `ittick_database` | `<domain>/<type>:<name>` |
+| `ittick_mailbox` | `<domain>/<user>` |
+| `ittick_scheduled_task` | `<domain>/<task_id>` |
+| `ittick_operation` | one-offs (deploy, restart, backup...) by their name in openapi.json |
+
+Data sources: `ittick_dns_records`, `ittick_domains`, `ittick_app`, `ittick_databases`, `ittick_scheduled_tasks`.
+
+`ittick_operation` runs any one-off of the API by its `operationId` (the same names as the IT Tick MCP tools) when
+it is created and when its `input` or `triggers` change, so one-offs work on OpenTofu too.
+
+## Development
+
+```sh
+go build ./...
+go test ./...
+# acceptance tests change a real hosting account: use a throwaway test site only
+TF_ACC=1 ITTICK_TOKEN=ittai_... ITTICK_TEST_DOMAIN=test-site.example go test -v ./internal/provider/
 ```
 
-Then commit the changes to `go.mod` and `go.sum`.
+Docs under `docs/` are generated with `make generate` from the schema and `examples/`.
 
-## Using the Provider
+## License
 
-Fill this in for each provider
-
-## Developing the Provider
-
-If you wish to work on the provider, you'll first need [Go](http://www.golang.org) installed on your machine (see [Requirements](#requirements) above).
-
-To compile the provider, run `go install`. This will build the provider and put the provider binary in the `$GOPATH/bin` directory.
-
-To generate or update documentation, run `make generate`.
-
-In order to run the full suite of Acceptance tests, run `make testacc`.
-
-*Note:* Acceptance tests create real resources, and often cost money to run.
-
-```shell
-make testacc
-```
+[MPL-2.0](LICENSE)

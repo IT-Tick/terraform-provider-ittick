@@ -1,34 +1,41 @@
-// Copyright IBM Corp. 2021, 2026
+// Copyright IT Tick 2026
 // SPDX-License-Identifier: MPL-2.0
 
 package provider
 
 import (
+	"fmt"
+	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-testing/echoprovider"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
-// testAccProtoV6ProviderFactories is used to instantiate a provider during acceptance testing.
-// The factory function is called for each Terraform CLI command to create a provider
-// server that the CLI can connect to and interact with.
+// Acceptance tests run with TF_ACC=1 against the live API on a test site:
+// ITTICK_TOKEN (a read-and-write token made with "Allow unattended deletes")
+// and ITTICK_TEST_DOMAIN (a throwaway hosting account whose DNS and mail
+// IT Tick serves). They change that site; never point them at a real one.
 var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
-	"scaffolding": providerserver.NewProtocol6WithError(New("test")()),
-}
-
-// testAccProtoV6ProviderFactoriesWithEcho includes the echo provider alongside the scaffolding provider.
-// It allows for testing assertions on data returned by an ephemeral resource during Open.
-// The echoprovider is used to arrange tests by echoing ephemeral data into the Terraform state.
-// This lets the data be referenced in test assertions with state checks.
-var testAccProtoV6ProviderFactoriesWithEcho = map[string]func() (tfprotov6.ProviderServer, error){
-	"scaffolding": providerserver.NewProtocol6WithError(New("test")()),
-	"echo":        echoprovider.NewProviderServer(),
+	"ittick": providerserver.NewProtocol6WithError(New("test")()),
 }
 
 func testAccPreCheck(t *testing.T) {
-	// You can add code here to run prior to any test case execution, for example assertions
-	// about the appropriate environment variables being set are common to see in a pre-check
-	// function.
+	if os.Getenv("ITTICK_TOKEN") == "" || os.Getenv("ITTICK_TEST_DOMAIN") == "" {
+		t.Skip("set ITTICK_TOKEN and ITTICK_TEST_DOMAIN to run acceptance tests")
+	}
+}
+
+func testDomain() string { return os.Getenv("ITTICK_TEST_DOMAIN") }
+
+// importID builds "<domain>/<attr>" from a resource in state.
+func importID(addr, attr string) func(*terraform.State) (string, error) {
+	return func(s *terraform.State) (string, error) {
+		rs, ok := s.RootModule().Resources[addr]
+		if !ok {
+			return "", fmt.Errorf("%s not in state", addr)
+		}
+		return rs.Primary.Attributes["domain"] + "/" + rs.Primary.Attributes[attr], nil
+	}
 }
