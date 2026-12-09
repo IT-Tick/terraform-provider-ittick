@@ -39,7 +39,7 @@ func (p *IttickProvider) Metadata(ctx context.Context, req provider.MetadataRequ
 func (p *IttickProvider) Schema(ctx context.Context, req provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manage your IT Tick hosting as code: DNS records, domains, apps, databases, mailboxes and " +
-			"scheduled tasks, through the IT Tick REST API. Make a token in the IT Tick dashboard under **AI Connectors**: " +
+			"scheduled tasks, and read your sites' visit replays and click maps, through the IT Tick REST API. Make a token in the IT Tick dashboard under **AI Connectors**: " +
 			"reads work with any token; changes need a read-and-write token and the \"AI does it for you\" add-on; " +
 			"`terraform destroy` and removed resources need a token made with **Allow unattended deletes**.",
 		Attributes: map[string]schema.Attribute{
@@ -101,6 +101,9 @@ func (p *IttickProvider) DataSources(ctx context.Context) []func() datasource.Da
 		NewAppDataSource,
 		NewDatabasesDataSource,
 		NewScheduledTasksDataSource,
+		NewVisitReplaysDataSource,
+		NewVisitReplayDataSource,
+		NewClickMapDataSource,
 	}
 }
 

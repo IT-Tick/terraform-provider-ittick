@@ -356,3 +356,51 @@ resource "ittick_operation" "t" {
 		},
 	})
 }
+
+func TestAccVisitReplays(t *testing.T) {
+	// Reads only. Needs visit replays on for ITTICK_TEST_DOMAIN and a token
+	// with the Reports part; a test site has no visits, so the list and the
+	// click map are empty and an unknown replay id is a 404.
+	cfg := fmt.Sprintf(`
+data "ittick_visit_replays" "l" {
+  domain = %q
+}
+data "ittick_click_map" "m" {
+  domain = %q
+}
+`, testDomain(), testDomain())
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet("data.ittick_visit_replays.l", "recorded_visits_7_days"),
+					resource.TestCheckResourceAttrSet("data.ittick_visit_replays.l", "replays.#"),
+					resource.TestCheckResourceAttrSet("data.ittick_visit_replays.l", "note"),
+					resource.TestCheckResourceAttrSet("data.ittick_click_map.m", "pages.#"),
+					resource.TestCheckResourceAttrSet("data.ittick_click_map.m", "note"),
+				),
+			},
+			{
+				Config: fmt.Sprintf(`
+data "ittick_visit_replay" "gone" {
+  domain = %q
+  id     = "tfacc0000000000"
+}
+`, testDomain()),
+				ExpectError: regexp.MustCompile(`IT Tick API 404: Not found`),
+			},
+			{
+				Config: fmt.Sprintf(`
+data "ittick_click_map" "gone" {
+  domain = %q
+  page   = "/tfacc-no-such-page"
+}
+`, testDomain()),
+				ExpectError: regexp.MustCompile(`IT Tick API 404: Not found`),
+			},
+		},
+	})
+}

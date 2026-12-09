@@ -1,3 +1,11 @@
+## 0.2.0 (December 9, 2026)
+
+FEATURES:
+
+* **New data sources:** `ittick_visit_replays` (a site's newest recorded visits), `ittick_visit_replay` (what one
+  recorded visit did, page by page), `ittick_click_map` (where visitors click and how far they scroll on the most
+  clicked pages). They need visit replays on for the site and a token with the Reports part.
+
 ## 0.1.0 (December 5, 2026)
 
 FEATURES:

@@ -50,7 +50,8 @@ Every change is in your dashboard's action log, and most can be undone there.
 | `ittick_scheduled_task` | `<domain>/<task_id>` |
 | `ittick_operation` | one-offs (deploy, restart, backup...) by their name in openapi.json |
 
-Data sources: `ittick_dns_records`, `ittick_domains`, `ittick_app`, `ittick_databases`, `ittick_scheduled_tasks`.
+Data sources: `ittick_dns_records`, `ittick_domains`, `ittick_app`, `ittick_databases`, `ittick_scheduled_tasks`,
+`ittick_visit_replays`, `ittick_visit_replay`, `ittick_click_map` (these three need visit replays on for the site).
 
 `ittick_operation` runs any one-off of the API by its `operationId` (the same names as the IT Tick MCP tools) when
 it is created and when its `input` or `triggers` change, so one-offs work on OpenTofu too.
