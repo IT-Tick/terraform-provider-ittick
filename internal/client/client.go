@@ -135,6 +135,11 @@ func (c *Client) Do(ctx context.Context, method, path string, query url.Values, 
 			if err := json.Unmarshal(raw, &started); err != nil || started.ActionID == 0 {
 				return fmt.Errorf("IT Tick API: a 202 without an action id: %s", string(raw))
 			}
+			// The 202 can carry what only it gives, like a password the site made: keep it, the action's answer
+			// fills in the rest.
+			if out != nil {
+				_ = json.Unmarshal(raw, out)
+			}
 			return c.waitAction(ctx, started.ActionID, out)
 		case status >= 200 && status < 300:
 			if out == nil || len(raw) == 0 {

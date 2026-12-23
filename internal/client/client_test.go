@@ -55,6 +55,34 @@ func TestDoFollowsAction(t *testing.T) {
 	}
 }
 
+// A change still running answers 202 with the password the site made; the done action doesn't repeat it.
+func TestDoKeepsWhatThe202Gave(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/domains/example.com/mailboxes":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"action_id":9,"state":"pending","password":"made-here-123456"}`))
+		case "/actions/9":
+			_, _ = w.Write([]byte(`{"action_id":9,"tool":"create_mailbox","state":"done","message":"Created"}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	var answer struct {
+		Password string `json:"password"`
+		State    string `json:"state"`
+	}
+	err := testClient(srv.URL).Do(context.Background(), http.MethodPost, Path("domains", "example.com", "mailboxes"), nil,
+		map[string]any{"user": "sales"}, &answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer.Password != "made-here-123456" || answer.State != "done" {
+		t.Fatalf("got %+v", answer)
+	}
+}
+
 func TestDoFailedAction(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/actions/8" {

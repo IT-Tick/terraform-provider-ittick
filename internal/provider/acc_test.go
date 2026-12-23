@@ -298,33 +298,40 @@ data "ittick_scheduled_tasks" "all" {
 }
 
 func TestAccMailbox(t *testing.T) {
-	cfg := func(quota int) string {
+	cfg := func(quota int, must bool) string {
 		return fmt.Sprintf(`
 resource "ittick_mailbox" "t" {
-  domain    = %q
-  user      = "tfacc"
-  quota_mb  = %d
-  real_name = "Terraform test"
+  domain               = %q
+  user                 = "tfacc"
+  quota_mb             = %d
+  real_name            = "Terraform test"
+  must_change_password = %t
 }
-`, testDomain(), quota)
+`, testDomain(), quota, must)
 	}
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: cfg(50),
+				Config: cfg(50, true),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("ittick_mailbox.t", "address", "tfacc@"+testDomain()),
 					resource.TestCheckResourceAttrSet("ittick_mailbox.t", "password"),
+					resource.TestCheckResourceAttr("ittick_mailbox.t", "must_change_password", "true"),
+					resource.TestCheckResourceAttr("ittick_mailbox.t", "password_change_pending", "true"),
 				),
 			},
 			{
-				Config: cfg(60),
+				// The size changes; the pending ask stays.
+				Config: cfg(60, true),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("ittick_mailbox.t", plancheck.ResourceActionUpdate),
 				}},
-				Check: resource.TestCheckResourceAttr("ittick_mailbox.t", "quota_mb", "60"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ittick_mailbox.t", "quota_mb", "60"),
+					resource.TestCheckResourceAttr("ittick_mailbox.t", "password_change_pending", "true"),
+				),
 			},
 			{
 				ResourceName:            "ittick_mailbox.t",
@@ -332,6 +339,22 @@ resource "ittick_mailbox" "t" {
 				ImportStateIdFunc:       importID("ittick_mailbox.t", "user"),
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				// false cancels it: the password works again.
+				Config: cfg(60, false),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction("ittick_mailbox.t", plancheck.ResourceActionUpdate),
+				}},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ittick_mailbox.t", "must_change_password", "false"),
+					resource.TestCheckResourceAttr("ittick_mailbox.t", "password_change_pending", "false"),
+				),
+			},
+			{
+				// And true asks again on the live mailbox.
+				Config: cfg(60, true),
+				Check:  resource.TestCheckResourceAttr("ittick_mailbox.t", "password_change_pending", "true"),
 			},
 		},
 	})

@@ -1,3 +1,12 @@
+## 0.3.0 (December 23, 2026)
+
+FEATURES:
+
+* **resource/ittick_mailbox:** `must_change_password` makes the mailbox's password temporary: its user must choose a
+  new one at https://panel.it-tick.com/mail-password before mail apps, webmail and the cloud accept it. `false`
+  cancels a pending one. The user's own new password isn't undone on the next apply. New read-only
+  `password_change_pending` shows whether the user still has to choose one.
+
 ## 0.2.0 (December 9, 2026)
 
 FEATURES:

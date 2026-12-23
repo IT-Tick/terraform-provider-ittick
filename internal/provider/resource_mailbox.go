@@ -10,6 +10,7 @@ import (
 	"github.com/IT-Tick/terraform-provider-ittick/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -33,6 +34,9 @@ type mailboxModel struct {
 	RealName types.String `tfsdk:"real_name"`
 	Password types.String `tfsdk:"password"`
 	Address  types.String `tfsdk:"address"`
+	// MustChange is what the configuration asks; Pending is the live state.
+	MustChange types.Bool `tfsdk:"must_change_password"`
+	Pending    types.Bool `tfsdk:"password_change_pending"`
 }
 
 type mailboxItem struct {
@@ -40,6 +44,8 @@ type mailboxItem struct {
 	Address  string `json:"address"`
 	RealName string `json:"real_name"`
 	QuotaMB  int64  `json:"quota_mb"`
+	// Pointer: an older server leaves it out.
+	MustChange *bool `json:"must_change_password"`
 }
 
 type mailboxList struct {
@@ -88,6 +94,20 @@ func (r *MailboxResource) Schema(ctx context.Context, req resource.SchemaRequest
 				Sensitive:     true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"must_change_password": schema.BoolAttribute{
+				MarkdownDescription: "`true`: the password is temporary. Mail apps, webmail and the cloud refuse it until " +
+					"the mailbox's user sets a new one at https://panel.it-tick.com/mail-password (the panel's \"Password " +
+					"at next sign-in\"). Sent when the mailbox is made, when this value changes, and with a new `password` " +
+					"while it is `true`. The user's own new password ends it on the server (`password_change_pending` turns " +
+					"`false`) and Terraform doesn't ask again. Setting it back to `false` cancels a pending one. Default `false`.",
+				Optional: true,
+				Computed: true,
+				Default:  booldefault.StaticBool(false),
+			},
+			"password_change_pending": schema.BoolAttribute{
+				MarkdownDescription: "Whether the mailbox's user must still choose a new password, read from IT Tick's server.",
+				Computed:            true,
+			},
 			"address": schema.StringAttribute{
 				MarkdownDescription: "The full address.",
 				Computed:            true,
@@ -113,6 +133,9 @@ func (r *MailboxResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 	if set(plan.Password) {
 		body["password"] = plan.Password.ValueString()
+	}
+	if plan.MustChange.ValueBool() {
+		body["must_change_password"] = true
 	}
 	var answer struct {
 		Password string       `json:"password"`
@@ -174,6 +197,12 @@ func (r *MailboxResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 	if set(plan.Password) && !plan.Password.Equal(state.Password) {
 		body["password"] = plan.Password.ValueString()
+		if plan.MustChange.ValueBool() {
+			body["must_change_password"] = true
+		}
+	}
+	if set(plan.MustChange) && !plan.MustChange.Equal(state.MustChange) {
+		body["must_change_password"] = plan.MustChange.ValueBool()
 	}
 	if len(body) > 0 {
 		err := r.client.Do(ctx, http.MethodPatch, client.Path("domains", state.Domain.ValueString(), "mailboxes", state.User.ValueString()), nil, body, nil)
@@ -216,6 +245,7 @@ func (r *MailboxResource) ImportState(ctx context.Context, req resource.ImportSt
 	resp.Diagnostics.Append(resp.State.Set(ctx, &mailboxModel{
 		ID: types.StringValue(user), Domain: types.StringValue(domain), User: types.StringValue(user),
 		QuotaMB: types.Int64Null(), RealName: types.StringNull(), Password: types.StringNull(), Address: types.StringNull(),
+		MustChange: types.BoolNull(), Pending: types.BoolNull(),
 	})...)
 }
 
@@ -224,6 +254,13 @@ func (m *mailboxModel) fill(item *mailboxItem) {
 	m.QuotaMB = types.Int64Value(item.QuotaMB)
 	m.RealName = types.StringValue(item.RealName)
 	m.Address = types.StringValue(item.Address)
+	pending := item.MustChange != nil && *item.MustChange
+	m.Pending = types.BoolValue(pending)
+	// The configured ask is kept as it was set: only an import (no value yet) takes the live one, so a user who set
+	// their own password isn't asked again on the next apply.
+	if m.MustChange.IsNull() || m.MustChange.IsUnknown() {
+		m.MustChange = types.BoolValue(pending)
+	}
 }
 
 func (r *MailboxResource) find(ctx context.Context, m *mailboxModel) (*mailboxItem, error) {

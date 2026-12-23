@@ -20,6 +20,16 @@ resource "ittick_mailbox" "sales" {
   real_name = "Sales team"
 }
 
+# A mailbox for a new colleague: the made password is temporary, and they choose
+# their own at https://panel.it-tick.com/mail-password before mail works.
+resource "ittick_mailbox" "new_colleague" {
+  domain               = "example.com"
+  user                 = "mona"
+  quota_mb             = 1024
+  real_name            = "Mona"
+  must_change_password = true
+}
+
 output "sales_password" {
   value     = ittick_mailbox.sales.password
   sensitive = true
@@ -37,6 +47,7 @@ output "sales_password" {
 
 ### Optional
 
+- `must_change_password` (Boolean) `true`: the password is temporary. Mail apps, webmail and the cloud refuse it until the mailbox's user sets a new one at https://panel.it-tick.com/mail-password (the panel's "Password at next sign-in"). Sent when the mailbox is made, when this value changes, and with a new `password` while it is `true`. The user's own new password ends it on the server (`password_change_pending` turns `false`) and Terraform doesn't ask again. Setting it back to `false` cancels a pending one. Default `false`.
 - `password` (String, Sensitive) 12 to 128 characters. Left out: IT Tick makes a strong one and it is kept here (sensitive) from the answer, shown only once. A password changed outside Terraform isn't seen.
 - `real_name` (String) The name shown on mail, like `Sales team`.
 
@@ -44,6 +55,7 @@ output "sales_password" {
 
 - `address` (String) The full address.
 - `id` (String) The mailbox's name before the @.
+- `password_change_pending` (Boolean) Whether the mailbox's user must still choose a new password, read from IT Tick's server.
 
 ## Import
 
